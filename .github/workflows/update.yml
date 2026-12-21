@@ -1,0 +1,55 @@
+name: Track upstream release
+
+on:
+  schedule:
+    - cron: "32 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bump t3code.spec to the latest upstream release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # "latest" never resolves to a nightly: those are published as prereleases
+          release=$(gh api repos/pingdotgg/t3code/releases/latest)
+          tag=$(jq -r .tag_name <<< "$release")
+          latest=${tag#v}
+          if ! [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "unexpected release tag: $tag" >&2
+            exit 1
+          fi
+          current=$(awk '$1 == "Version:" {print $2}' t3code.spec)
+          if [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n1)" = "$current" ]; then
+            echo "t3code.spec is up to date ($current)"
+            exit 0
+          fi
+          for arch in amd64 arm64; do
+            digest=$(jq -r --arg f "T3-Code-$latest-$arch.deb" '.assets[] | select(.name == $f) | .digest // empty' <<< "$release")
+            # upstream attaches assets after creating the release; wait for all of them
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "T3-Code-$latest-$arch.deb is not published yet; retrying on the next run"
+              exit 0
+            fi
+            sed -i "s/^\(%global sha256_$arch \).*/\1${digest#sha256:}/" t3code.spec
+          done
+          sed -i "s/^\(Version:[[:space:]]*\).*/\1$latest/" t3code.spec
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update to $latest"
+          git push
+
+      # GitHub pauses schedules after 60 days without repository activity
+      - name: Keep the schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/enable"
