@@ -4,8 +4,8 @@
 %global _build_id_links none
 %global release_url https://github.com/pingdotgg/t3code/releases/download/v%{version}
 # Upstream does not sign the .deb files; update.yml pins GitHub's digest per release
-%global sha256_amd64 d6aedf0ced4587e54fe2742e71de649cad8388d94be1e6ac663a8798ef797507
-%global sha256_arm64 3c8d452343c61ab76dd945f123b1ee519c2875d4bbd309be1a61048bde4ecded
+%global sha256_amd64 177b6ca73a4383200121d9f120a6d1120274c203c673d6f61b0d7e38d6a2c0c5
+%global sha256_arm64 7aae330df9c76f5cd32a2cbc1acc56a996d16cf713ca82d5419f085116fc2b1a
 %global appdir %{_libdir}/t3code
 # Bundled libraries are private to the app
 %global __provides_exclude_from ^%{appdir}/.*$
@@ -14,7 +14,7 @@
 %global __requires_exclude ^lib(ffmpeg|vulkan)\\.so.*$
 
 Name:           t3code
-Version:        0.1.17
+Version:        0.1.18
 Release:        %autorelease
 Summary:        Desktop GUI for coding agents (unofficial package)
 License:        MIT
